@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sorting Visualizer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #0f172a;
+            color: #e5e7eb;
+        }
+
+        header {
+            padding: 16px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            background: #020617;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 16px;
+            justify-content: center;
+            background: #020617;
+        }
+
+        button,
+        select,
+        input {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+        }
+
+        button:disabled {
+            background: #475569;
+            cursor: not-allowed;
+        }
+
+        select,
+        input {
+            background: #020617;
+            color: #e5e7eb;
+            border: 1px solid #334155;
+        }
+
+        .array-container {
+            display: flex;
+            align-items: flex-end;
+            height: 420px;
+            padding: 16px;
+            gap: 2px;
+        }
+
+        .bar {
+            background: #38bdf8;
+            width: 100%;
+            border-radius: 4px 4px 0 0;
+        }
+
+        .bar.active {
+            background: #facc15;
+        }
+
+        .bar.swap {
+            background: #f87171;
+        }
+    </style>
+</head>
+
+<body>
+    <header>Sorting Visualizer</header>
+    <div class="controls">
+        <button onclick="generateArray()">Generate Array</button>
+        <select id="algorithm">
+            <option value="bubble">Bubble Sort</option>
+            <option value="selection">Selection Sort</option>
+            <option value="insertion">Insertion Sort</option>
+            <option value="merge">Merge Sort</option>
+            <option value="quick">Quick Sort</option>
+        </select>
+        <label>
+            Size
+            <input type="range" id="size" min="10" max="80" value="40" oninput="generateArray()" />
+        </label>
+        <button onclick="startSort()">Start</button>
+    </div>
+    <div id="array" class="array-container"></div>
+
+    <script>
+        let arr = [];
+        let container = document.getElementById('array');
+        let delay = 50;
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+        function generateArray() {
+            const size = document.getElementById('size').value;
+            arr = [];
+            container.innerHTML = '';
+            for (let i = 0; i < size; i++) {
+                arr.push(Math.floor(Math.random() * 300) + 20);
+            }
+            render();
+        }
+        function render(active = [], swap = []) {
+            container.innerHTML = '';
+            const width = 100 / arr.length;
+            arr.forEach((value, i) => {
+                const bar = document.createElement('div');
+                bar.classList.add('bar');
+                if (active.includes(i)) bar.classList.add('active');
+                if (swap.includes(i)) bar.classList.add('swap');
+                bar.style.height = value + 'px';
+                bar.style.width = width + '%';
+                container.appendChild(bar);
+            });
+        }
+        async function startSort() {
+            const algo = document.getElementById('algorithm').value;
+            if (algo === 'bubble') await bubbleSort();
+            if (algo === 'selection') await selectionSort();
+            if (algo === 'insertion') await insertionSort();
+            if (algo === 'merge') await mergeSort(0, arr.length - 1);
+            if (algo === 'quick') await quickSort(0, arr.length - 1);
+            render();
+        }
+        async function bubbleSort() {
+            for (let i = 0; i < arr.length; i++) {
+                for (let j = 0; j < arr.length - i - 1; j++) {
+                    render([j, j + 1]);
+                    await sleep(delay);
+                    if (arr[j] > arr[j + 1]) {
+                        [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]];
+                        render([], [j, j + 1]);
+                        await sleep(delay);
+                    }
+                }
+            }
+        }
+        async function selectionSort() {
+            for (let i = 0; i < arr.length; i++) {
+                let min = i;
+                for (let j = i + 1; j < arr.length; j++) {
+                    render([min, j]);
+                    await sleep(delay);
+                    if (arr[j] < arr[min]) min = j;
+                }
+                [arr[i], arr[min]] = [arr[min], arr[i]];
+            }
+        }
+        async function insertionSort() {
+            for (let i = 1; i < arr.length; i++) {
+                let key = arr[i];
+                let j = i - 1;
+                while (j >= 0 && arr[j] > key) {
+                    arr[j + 1] = arr[j];
+                    render([j, j + 1]);
+                    await sleep(delay);
+                    j--;
+                }
+                arr[j + 1] = key;
+            }
+        }
+        async function mergeSort(l, r) {
+            if (l >= r) return;
+            const m = Math.floor((l + r) / 2);
+            await mergeSort(l, m);
+            await mergeSort(m + 1, r);
+            await merge(l, m, r);
+        }
+        async function merge(l, m, r) {
+            let left = arr.slice(l, m + 1);
+            let right = arr.slice(m + 1, r + 1);
+            let i = 0, j = 0, k = l;
+            while (i < left.length && j < right.length) {
+                render([k]);
+                await sleep(delay);
+                if (left[i] <= right[j]) arr[k++] = left[i++];
+                else arr[k++] = right[j++];
+            }
+            while (i < left.length) arr[k++] = left[i++];
+            while (j < right.length) arr[k++] = right[j++];
+        }
+        async function quickSort(l, r) {
+            if (l >= r) return;
+            let p = await partition(l, r);
+            await quickSort(l, p - 1);
+            await quickSort(p + 1, r);
+        }
+        async function partition(l, r) {
+            let pivot = arr[r];
+            let i = l;
+            for (let j = l; j < r; j++) {
+                render([j, r]);
+                await sleep(delay);
+                if (arr[j] < pivot) {
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                    i++;
+                }
+            }
+            [arr[i], arr[r]] = [arr[r], arr[i]];
+            return i;
+        }
+        generateArray();
+    </script>
+</body>
+
+</html>
